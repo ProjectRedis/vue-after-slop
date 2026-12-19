@@ -1,3 +1,4 @@
+
 name: Build
 
 permissions:
@@ -12,54 +13,55 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      # The savedata blob is encrypted with the cryptography module, which the
-      # runner image does not carry. Ubuntu 24.04 ships it in main as
-      # python3-cryptography (41.0.7), enough for the AES-CBC the script uses.
-      - name: Install python3-cryptography
-        run: sudo apt-get update && sudo apt-get install -y python3-cryptography
-
-      # One script for the whole build: dist/ (the tree the console mounts) and
-      # build/download0.dat. Nothing is repeated here, so a local run and this
-      # job cannot drift apart.
-      - name: Build dist and the image
-        run: ./tools/build.sh
-
-      - name: Pack the dist archive
+      - name: Install Build Dependencies
         run: |
-          TAG="${{ github.event_name == 'release' && github.ref_name || '1.4' }}"
-          cd dist && zip -r "../vue-after-free-${TAG}.zip" download0/ savedata/
+          sudo apt-get update
+          sudo apt-get install -y \
+            python3 \
+            python3-cryptography \
+            curl \
+            unzip \
+            zip
 
-      - name: Upload dist artifact
+      - name: Build Application
+        run: |
+          chmod +x tools/build.sh
+          ./tools/build.sh
+
+      - name: Create Distribution Archive
+        run: |
+          TAG="${GITHUB_REF_NAME:-manual}"
+          cd dist
+          zip -r "../vue-after-free-${TAG}.zip" download0/
+
+      - name: Upload Complete Build
         uses: actions/upload-artifact@v4
         with:
-          name: dist
-          path: dist/
+          name: vue-after-slop-complete
+          path: |
+            build/download0.dat
+            build/vaf-install.zip
+            dist/
+            vue-after-free-*.zip
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Upload the dist archive
-        uses: actions/upload-artifact@v4
-        with:
-          name: vue-after-free
-          path: vue-after-free-*.zip
-
-      - name: Upload the image artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: download0.dat
-          path: build/download0.dat
-
-      - name: Upload release assets
+      - name: Upload Release Assets
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            vue-after-free-*.zip
             build/download0.dat
+            build/vaf-install.zip
+            vue-after-free-*.zip
