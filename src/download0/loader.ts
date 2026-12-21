@@ -59,7 +59,7 @@ export function show_success (immediate?: boolean) {
 
     /* The screen says one thing, because there is one thing to do: go back. */
     if (typeof success_hint !== 'undefined' && success_hint) {
-      success_hint.text = 'press ' + (jsmaf.circleIsAdvanceButton ? 'X' : 'O') + ' to get back to the menu'
+      success_hint.text = ''
     }
 
     /* Leaving the screen is what cancels the autoload question below: a button pressed inside its delay must not be followed by a popup on the menu. */
